@@ -1,16 +1,17 @@
-@scope (.h-hover-card-content) {
-  :scope {
-    z-index: var(--h-hover-card-z, var(--h-z-popover));
-    transform-origin: var(--reka-hover-card-content-transform-origin);
-    animation-duration: 0.2s;
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
+// 视口基线 Chrome 111+：不使用原生 @scope（118+），用等价普通嵌套。
+// reka 把 content portal 到 body，.h-hover-card-content 已足够唯一。
 
-  :scope[data-state='open'] {
+.h-hover-card-content {
+  z-index: var(--h-hover-card-z, var(--h-z-popover));
+  transform-origin: var(--reka-hover-card-content-transform-origin);
+  animation-duration: 0.2s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+
+  &[data-state='open'] {
     animation-name: h-hover-card-scale-in;
   }
 
-  :scope[data-state='closed'] {
+  &[data-state='closed'] {
     animation-name: h-hover-card-scale-out;
   }
 }

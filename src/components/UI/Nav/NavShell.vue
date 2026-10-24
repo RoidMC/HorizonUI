@@ -28,8 +28,15 @@
  *   <UNavShell :items="navItems" :actions="actions" :logo="logoUrl" :link-as="NuxtLink">
  *     <YourPageContent />
  *   </UNavShell>
+ *
+ * 操作区插槽（都是「位置」而不是「内容」，库不预设任何站点部件）：
+ *   - #widget-leading：操作区的前置区域（桌面在操作按钮之上，移动端在顶栏
+ *     汉堡按钮之后、bar 末尾）。常用来放账户入口 / 头像，也可以放任意站点组件。
+ *   - #widget-actions：整块操作区，替换默认的 WidgetActions；插槽参数
+ *     { expanded, mobile } 与壳的形态同步。不传则按 actions 渲染库内 WidgetActions。
+ *   两者都不传时，widget 区完全由 actions 数据驱动，与旧行为一致。
  */
-import { computed, nextTick, onUnmounted, provide, ref, watch } from 'vue'
+import { computed, nextTick, onUnmounted, provide, ref, useSlots, watch } from 'vue'
 import type { Component } from 'vue'
 import NavMenuItem from './NavMenuItem.vue'
 import WidgetActions from './WidgetActions.vue'
@@ -72,6 +79,13 @@ const props = withDefaults(defineProps<Props>(), {
   moreLabel: 'More',
   pageLabel: undefined
 })
+
+// ============ 操作区插槽（只判「有没有」，内容归宿主） ============
+const slots = useSlots()
+const hasWidgetLeading = computed(() => !!slots['widget-leading'])
+const hasWidgetArea = computed(() =>
+  hasWidgetLeading.value || !!slots['widget-actions'] || props.actions.length > 0
+)
 
 // ============ 断点 ============
 const bp = useBreakpoint()
@@ -207,6 +221,8 @@ const isExpanded = computed(() =>
 )
 const handlePointerDown = (e: PointerEvent) => { inputType.value = e.pointerType as typeof inputType.value }
 const toggleExpand = () => { isAlwaysExpanded.value = !isAlwaysExpanded.value }
+// hover 展开开关：宿主的操作按钮通过上下文调用，壳只做持久化与判定
+const toggleHoverEnabled = () => { isHoverEnabled.value = !isHoverEnabled.value }
 
 // ============ 触屏语义：触摸非交互区域时切换展开/收起 ============
 // 展开按钮自身由 click 处理，touchstart 不再折叠它（data-action 守卫）。
@@ -254,7 +270,9 @@ const shellContext: NavShellContext = {
   containerDirection,
   isExpanded,
   drawerOpen,
-  toggleDrawer
+  toggleDrawer,
+  hoverEnabled: isHoverEnabled,
+  toggleHoverEnabled
 }
 provide(NAV_SHELL_KEY, shellContext)
 
@@ -289,6 +307,11 @@ defineExpose({
                   <div class="menu-toggle" @click="toggleDrawer">
                     <HIcon :name="drawerOpen ? 'tdesign:close' : 'tdesign:menu-application'" />
                   </div>
+                  <!-- 移动端把前置 widget 放在汉堡按钮之后（bar 末尾）：与迁移前
+                       Navmenu 的 .menubar-actions 内「先 toggle、后头像」的顺序和位置一致。 -->
+                  <div v-if="hasWidgetLeading" class="h-nav-menubar-leading">
+                    <slot name="widget-leading" :expanded="false" :mobile="true" />
+                  </div>
                 </div>
               </div>
               <div ref="h5MenuRef" class="h-nav-section-mobile h5menu"
@@ -298,7 +321,10 @@ defineExpose({
                     :label="item.label" :href="item.href" :sub-items="item.subItems" :is-expanded="true"
                     :link-target="item.linkTarget" mode="drawer" :link-as="linkAs" />
                 </div>
-                <WidgetActions v-if="actions.length" mobile :actions="actions" :decor-text="decorText"
+                <div v-if="slots['widget-actions']" class="h-nav-widget-section--actions">
+                  <slot name="widget-actions" :expanded="true" :mobile="true" />
+                </div>
+                <WidgetActions v-else-if="actions.length" mobile :actions="actions" :decor-text="decorText"
                   :more-label="moreLabel" :page-label="pageLabel" />
               </div>
             </div>
@@ -320,10 +346,14 @@ defineExpose({
                       :label="item.label" :href="item.href" :sub-items="item.subItems" :is-expanded="isExpanded"
                       :link-target="item.linkTarget" mode="float" :link-as="linkAs" />
                   </div>
-                  <div v-if="actions.length" class="h-nav-widgets">
+                  <div v-if="hasWidgetArea" class="h-nav-widgets">
                     <div class="h-nav-widget-container">
-                      <WidgetActions :actions="actions" :expanded="isExpanded" :decor-text="decorText"
-                        :more-label="moreLabel" :page-label="pageLabel" />
+                      <slot v-if="hasWidgetLeading" name="widget-leading" :expanded="isExpanded"
+                        :mobile="false" />
+                      <slot name="widget-actions" :expanded="isExpanded" :mobile="false">
+                        <WidgetActions v-if="actions.length" :actions="actions" :expanded="isExpanded"
+                          :decor-text="decorText" :more-label="moreLabel" :page-label="pageLabel" />
+                      </slot>
                     </div>
                   </div>
                   <button class="h-nav-utils-desktop-scale-switcher" :data-action="NavDataActions.DesktopExpand"

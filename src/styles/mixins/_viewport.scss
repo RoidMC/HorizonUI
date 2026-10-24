@@ -1,0 +1,23 @@
+// 视口单位 mixin
+//
+// 项目基线 Chrome 111+：dvh / dvw / lvh / svh 自 108 起已支持，因此默认只输出
+// 现代单位。需要给旧浏览器兜底时显式传 $fallback-unit（如 vh / vw）——传了会先
+// 输出一行回退声明，再输出现代单位（现代浏览器里回退值必被下一行覆盖）。
+
+@mixin viewport-property($property: min-height, $value: 100, $unit-type: dvh, $fallback-unit: null) {
+    @if $fallback-unit {
+        #{$property}: #{$value}#{$fallback-unit};
+    }
+
+    #{$property}: #{$value}#{$unit-type};
+}
+
+// 最小高度（min-height）
+@mixin viewport-height($value: 100, $unit-type: dvh, $fallback-unit: null) {
+    @include viewport-property(min-height, $value, $unit-type, $fallback-unit);
+}
+
+// 最小宽度（min-width）
+@mixin viewport-width($value: 100, $unit-type: dvw, $fallback-unit: null) {
+    @include viewport-property(min-width, $value, $unit-type, $fallback-unit);
+}

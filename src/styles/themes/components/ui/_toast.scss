@@ -1,6 +1,8 @@
 /**
  * Toast 通知组件样式（全局层）
- * reka-ui 将 ToastViewport portal 到 <body>，故须全局；用原生 @scope 做隔离。
+ * reka-ui 将 ToastViewport portal 到 <body>，故须全局。
+ * 视口基线 Chrome 111+：不使用原生 @scope（118+），用等价普通嵌套；
+ * .h-toast-viewport / .h-toast 类名本身已足够唯一，无需作用域隔离。
  */
 
 // ── 退出动画公共关键帧 mixin ──
@@ -20,7 +22,7 @@
 
 // 方向动画：入/出 keyframes 仅方向不同，抽成 mixin 避免 4 段重复
 @mixin toast-dir($mod, $origin, $in, $out) {
-  :scope.h-toast--#{$mod} {
+  &.h-toast--#{$mod} {
     transform-origin: $origin;
     animation: $in 0.42s var(--h-motion-ease-ios) both;
 
@@ -139,112 +141,108 @@
 }
 
 // ── Viewport（位置容器，portal 到 body）──
-@scope (.h-toast-viewport) {
-  :scope {
-    position: fixed;
-    z-index: var(--h-z-toast);
-    display: flex;
-    flex-direction: column;
-    gap: 0.45rem;
-    // 视口随内容宽度（不再写死 400px），下限 250px、上限 400px，卡片 width:100% 拉伸到视口宽
-    width: fit-content;
-    min-width: 250px;
-    max-width: min(400px, calc(100vw - 1.5rem));
-    max-height: 100dvh;
-    padding: 0;
-    list-style: none;
-    outline: none;
-    pointer-events: none;
+.h-toast-viewport {
+  position: fixed;
+  z-index: var(--h-z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  // 视口随内容宽度（不再写死 400px），下限 250px、上限 400px，卡片 width:100% 拉伸到视口宽
+  width: fit-content;
+  min-width: 250px;
+  max-width: min(400px, calc(100vw - 1.5rem));
+  max-height: 100dvh;
+  padding: 0;
+  list-style: none;
+  outline: none;
+  pointer-events: none;
 
-    // 位置切换时平滑过渡（不突兀跳转）
-    transition: top 0.35s var(--h-motion-ease-standard),
-      bottom 0.35s var(--h-motion-ease-standard),
-      left 0.35s var(--h-motion-ease-standard),
-      right 0.35s var(--h-motion-ease-standard),
-      transform 0.35s var(--h-motion-ease-standard);
-  }
+  // 位置切换时平滑过渡（不突兀跳转）
+  transition: top 0.35s var(--h-motion-ease-standard),
+    bottom 0.35s var(--h-motion-ease-standard),
+    left 0.35s var(--h-motion-ease-standard),
+    right 0.35s var(--h-motion-ease-standard),
+    transform 0.35s var(--h-motion-ease-standard);
 
   // ⚠️ RTL 适配：类名中的 left/right 按「逻辑语义」处理——
   // left = 阅读起始侧（inline-start），right = 阅读结束侧（inline-end）。
   // LTR 下渲染与物理 left/right 完全一致；RTL 下自动镜像（--top-left 出现在右上）。
   // center 位置用 left: 50% + translateX(-50%)，几何对称，dir 翻转无需处理。
-  :scope.h-toast-viewport--top-left {
+  &.h-toast-viewport--top-left {
     top: var(--h-space-4);
     inset-inline-start: var(--h-space-4);
   }
 
-  :scope.h-toast-viewport--top-center {
+  &.h-toast-viewport--top-center {
     top: var(--h-space-4);
     left: 50%;
     transform: translateX(-50%);
   }
 
-  :scope.h-toast-viewport--top-right {
+  &.h-toast-viewport--top-right {
     top: var(--h-space-4);
     inset-inline-end: var(--h-space-4);
   }
 
-  :scope.h-toast-viewport--bottom-left {
+  &.h-toast-viewport--bottom-left {
     bottom: var(--h-space-4);
     inset-inline-start: var(--h-space-4);
   }
 
-  :scope.h-toast-viewport--bottom-center {
+  &.h-toast-viewport--bottom-center {
     bottom: var(--h-space-4);
     left: 50%;
     transform: translateX(-50%);
   }
 
-  :scope.h-toast-viewport--bottom-right {
+  &.h-toast-viewport--bottom-right {
     bottom: var(--h-space-4);
     inset-inline-end: var(--h-space-4);
   }
 
   // 顶部最新在下（正常流）；底部最新在下（column-reverse）
-  :scope.h-toast-viewport--top-left,
-  :scope.h-toast-viewport--top-center,
-  :scope.h-toast-viewport--top-right {
+  &.h-toast-viewport--top-left,
+  &.h-toast-viewport--top-center,
+  &.h-toast-viewport--top-right {
     flex-direction: column;
   }
 
-  :scope.h-toast-viewport--bottom-left,
-  :scope.h-toast-viewport--bottom-center,
-  :scope.h-toast-viewport--bottom-right {
+  &.h-toast-viewport--bottom-left,
+  &.h-toast-viewport--bottom-center,
+  &.h-toast-viewport--bottom-right {
     flex-direction: column-reverse;
   }
 }
 
 // ── Toast 卡片（Sonner 风格：紧凑条形、圆润、纯色区分类型）──
-@scope (.h-toast) {
-  :scope {
-    pointer-events: auto;
-    // 纵向分层：主区（icon + title/desc） + 底部 footer（action + close），
-    // 独立背景与分隔线让操作入口自成一档，不与主信息挤在一行。
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0;
-    width: 100%;
-    padding: 0;
-    overflow: hidden; // 防止 footer 自带背景溢出圆角
-    font-family: var(--h-font-family);
-    font-size: var(--h-text-size-sm);
-    line-height: var(--h-line-height-snug);
-    color: var(--h-text);
-    border: none;
-    border-radius: var(--h-toast-border-radius);
-    // 类型/主题变化时的颜色过渡（与 animation 的位移/透明度互不影响）
-    box-shadow: var(--h-toast-shadow);
-    // 包含 opacity + border-radius：opacity 在 collapsed/expanded mixin 里 toggle，
-    // border-radius 同步收紧到 --h-toast-collapse-radius，
-    // 让整条 toast 在退出过程中圆角收拢与位移一起收。
-    // 退出相关时长统一走 --h-toast-exit-duration，与 JS 的卸载时机同一个来源。
-    transition: background-color 0.35s var(--h-motion-ease-ios),
-      color 0.35s var(--h-motion-ease-ios),
-      box-shadow 0.35s var(--h-motion-ease-ios),
-      opacity var(--h-toast-exit-duration) var(--h-motion-ease-in-out),
-      border-radius var(--h-toast-exit-duration) var(--h-motion-ease-in-out);
-  }
+.h-toast {
+  pointer-events: auto;
+  // 纵向分层：主区（icon + title/desc） + 底部 footer（action + close），
+  // 独立背景与分隔线让操作入口自成一档，不与主信息挤在一行。
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  padding: 0;
+  overflow: hidden; // 防止 footer 自带背景溢出圆角
+  font-family: var(--h-font-family);
+  font-size: var(--h-text-size-sm);
+  line-height: var(--h-line-height-snug);
+  color: var(--h-text);
+  border: none;
+  border-radius: var(--h-toast-border-radius);
+  // 类型/主题变化时的颜色过渡（与 animation 的位移/透明度互不影响）
+  box-shadow: var(--h-toast-shadow);
+  // 包含 opacity + border-radius：opacity 在 collapsed/expanded mixin 里 toggle，
+  // border-radius 同步收紧到 --h-toast-collapse-radius，
+  // 让整条 toast 在退出过程中圆角收拢与位移一起收。
+  // 退出相关时长统一走 --h-toast-exit-duration，与 JS 的卸载时机同一个来源。
+  transition: background-color 0.35s var(--h-motion-ease-ios),
+    color 0.35s var(--h-motion-ease-ios),
+    box-shadow 0.35s var(--h-motion-ease-ios),
+    opacity var(--h-toast-exit-duration) var(--h-motion-ease-in-out),
+    border-radius var(--h-toast-exit-duration) var(--h-motion-ease-in-out);
 
   // 主区：icon + body 横向排列，沿用原 row 间距与 padding
   .h-toast-main {
@@ -263,31 +261,31 @@
   @include toast-dir(at-bottom-center, bottom center, h-toast-in-bottom, h-toast-out-bottom);
 
   // ── 类型纯色背景（不使用半透明）──
-  :scope.h-toast--default {
+  &.h-toast--default {
     background: var(--h-toast-default-bg);
   }
 
-  :scope.h-toast--success {
+  &.h-toast--success {
     background: var(--h-toast-success-bg);
     color: var(--h-toast-success-fg);
   }
 
-  :scope.h-toast--error {
+  &.h-toast--error {
     background: var(--h-toast-error-bg);
     color: var(--h-toast-error-fg);
   }
 
-  :scope.h-toast--warning {
+  &.h-toast--warning {
     background: var(--h-toast-warning-bg);
     color: var(--h-toast-warning-fg);
   }
 
-  :scope.h-toast--info {
+  &.h-toast--info {
     background: var(--h-toast-info-bg);
     color: var(--h-toast-info-fg);
   }
 
-  :scope.h-toast--loading {
+  &.h-toast--loading {
     background: var(--h-toast-info-bg);
     color: var(--h-toast-info-fg);
   }

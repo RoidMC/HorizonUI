@@ -1,0 +1,137 @@
+// 通用装饰性样式 mixin
+@use "sass:string";
+@use "sass:map";
+@use "sass:list";
+
+// SVG 背景遮罩
+// @param $opacity 透明度
+// @param $z-index 层级
+// @param $image-url 图片地址；支持传 var(...) / url(...) 直出（供宿主经 CSS 变量注入
+//                   资源），传普通路径会自动包成 url()。默认 none 表示不铺图。
+// @param $size 背景大小，默认 cover；固定像素值（如 20px）会自动改为平铺
+@mixin svg-background-overlay($opacity: 0.8, $z-index: -1, $image-url: none, $size: cover) {
+    position: relative;
+
+    &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+
+        @if $image-url != none {
+            @if string.index($image-url, 'var(') or string.index($image-url, 'url(') {
+                background-image: $image-url;
+            }
+
+            @else {
+                background-image: url($image-url);
+            }
+        }
+
+        background-size: $size;
+        background-position: center;
+        background-repeat: no-repeat;
+        border-radius: inherit;
+        opacity: $opacity;
+        z-index: $z-index;
+        pointer-events: none;
+
+        // 固定大小模式下启用平铺填充，避免重排
+        @if $size !=cover and $size !=contain {
+            background-repeat: repeat;
+        }
+    }
+}
+
+// 水平渐变过渡条（默认熄灭态，hover 点亮铺满）
+// @param $position-map 位置映射，默认 (inline-start: 2%, top: 50%)
+//   - 支持任意组合: (left: 10px), (right: 5%, top: 20px), (top: 0, left: 50%) 等
+//   - ⚠️ RTL：默认即逻辑 key（inline-start），随 dir 自动镜像；
+//     物理 key left/right 仍兼容（不镜像，仅特殊需要时用）
+// @param $transform 变换属性，默认 translateY(-50%)
+// @param $width 宽度，默认 0.2rem
+// @param $height 高度，默认 65%
+// @param $border-radius 圆角，默认 0.1rem
+// @param $colors 三段渐变颜色，默认使用主题 info / warning / primary
+// @param $gradient-direction 渐变方向，默认 to-bottom
+// @param $transition-duration 过渡时长，默认 0.3s
+// @param $transition-easing 过渡缓动，默认 ease
+@mixin horizon-transition-bar(
+    $position-map: (inline-start: 2%, top: 50%),
+    $transform: translateY(-50%),
+    $width: 0.2rem,
+    $height: 65%,
+    $border-radius: 0.1rem,
+    $colors: (var(--h-info), var(--h-warning), var(--h-primary)),
+    $gradient-direction: to-bottom,
+    $transition-duration: 0.3s,
+    $transition-easing: ease
+) {
+    $color1: list.nth($colors, 1);
+    $color2: list.nth($colors, 2);
+    $color3: list.nth($colors, 3);
+
+    // 渐变方向映射
+    $gradient-map: (
+        to-bottom: linear-gradient(to bottom, $color1 0%, $color1 33.33%, $color2 33.33%, $color2 66.66%, $color3 66.66%, $color3 100%),
+        to-top: linear-gradient(to top, $color1 0%, $color1 33.33%, $color2 33.33%, $color2 66.66%, $color3 66.66%, $color3 100%),
+        to-right: linear-gradient(to right, $color1 0%, $color1 33.33%, $color2 33.33%, $color2 66.66%, $color3 66.66%, $color3 100%),
+        to-left: linear-gradient(to left, $color1 0%, $color1 33.33%, $color2 33.33%, $color2 66.66%, $color3 66.66%, $color3 100%)
+    );
+
+    &::after {
+        content: '';
+        position: absolute;
+        transform: $transform;
+
+        // 遍历位置映射设置定位属性。
+        // ⚠️ RTL 适配：支持逻辑 key —— inline-start / inline-end 会输出
+        // inset-inline-start/end（随 dir 自动镜像）；top / bottom 等物理轴不受
+        // 阅读方向影响，原样直通。调用方应优先用逻辑 key 表达「贴阅读起始/结束侧」。
+        @each $prop, $value in $position-map {
+            @if $prop == inline-start {
+                inset-inline-start: $value;
+            } @else if $prop == inline-end {
+                inset-inline-end: $value;
+            } @else {
+                #{$prop}: $value;
+            }
+        }
+
+        width: $width;
+        height: $height;
+        border-radius: $border-radius;
+        background-image: map.get($gradient-map, $gradient-direction);
+        background-size: 100% 300%;
+        background-position: 0 100%;
+        clip-path: inset(0 0 0 0);
+        // 只过渡装饰条自身会变的两个属性（不能用 all：会把 color/padding 等
+        // 无关属性也带进动画）
+        transition:
+            background-position $transition-duration $transition-easing,
+            background-size $transition-duration $transition-easing;
+    }
+
+    // hover 点亮仅限支持悬停的指针设备：触屏 tap 后 :hover 会粘滞（直到点击别处），
+    // 不加此限定装饰条会在移动端点开后常亮
+    @media (hover: hover) {
+        &:hover::after {
+            background-position: 0 0%;
+            background-size: 100% 100%;
+        }
+    }
+}
+
+// 警戒线纹理（斜向等宽条纹）
+// @param $size 单条宽度，默认 2px（小像素值提升密度）
+// @param $color1 第一种颜色，默认主题 warning
+// @param $color2 第二种颜色，默认主题 warning-strong
+@mixin warning-stripe-pattern($size: 2px, $color1: var(--h-warning), $color2: var(--h-warning-strong)) {
+    background: repeating-linear-gradient(45deg,
+            $color1,
+            $color1 $size,
+            $color2 $size,
+            $color2 ($size * 2));
+}

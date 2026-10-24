@@ -39,6 +39,10 @@ export interface NavShellContext {
   drawerOpen: Ref<boolean>
   /** 切换移动抽屉开合 */
   toggleDrawer: () => void
+  /** 桌面 hover 展开是否启用（与 NAV_STORAGE_KEYS.hoverEnabled 同一份持久化） */
+  hoverEnabled: Ref<boolean>
+  /** 切换 hover 展开开关：宿主的操作按钮用它，壳据此决定 hover 是否触发展开 */
+  toggleHoverEnabled: () => void
 }
 
 /**

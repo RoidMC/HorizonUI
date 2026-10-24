@@ -1,4 +1,4 @@
-@use "./navmixins" as HorizonMixins;
+@use "../../../../mixins" as HorizonMixins;
 @use "./navmenu-mixins" as *;
 
 // 子菜单项通用 hover（展开/悬浮模式复用）
@@ -38,11 +38,14 @@
     }
 
     @if $bar-colors {
-      @include HorizonMixins.decorator-horizon-transition-bar($colors: $bar-colors);
+      @include HorizonMixins.horizon-transition-bar(
+        $colors: $bar-colors,
+        $transition-duration: var(--h-nav-duration-normal)
+      );
     }
 
     @else {
-      @include HorizonMixins.decorator-horizon-transition-bar();
+      @include HorizonMixins.horizon-transition-bar($transition-duration: var(--h-nav-duration-normal));
     }
   }
 }
@@ -131,7 +134,8 @@
   // 只过渡 hover/active 实际改变的三个属性
   transition: background-color var(--h-nav-duration-normal) ease, transform var(--h-nav-duration-normal) ease, box-shadow var(--h-nav-duration-normal) ease;
 
-  @include HorizonMixins.decorator-horizon-transition-bar($position-map: (inline-end: 0.5rem, top: 50%),
+  @include HorizonMixins.horizon-transition-bar($position-map: (inline-end: 0.5rem, top: 50%),
+    $transition-duration: var(--h-nav-duration-normal),
     $transition-easing: var(--h-nav-transition-timing));
 
   // 图标
@@ -304,7 +308,7 @@
     font-size: 0.875rem;
     border-bottom: 1px solid color-mix(in srgb, var(--h-border) 50%, transparent);
     position: relative;
-    @include HorizonMixins.decorator-horizon-transition-bar();
+    @include HorizonMixins.horizon-transition-bar($transition-duration: var(--h-nav-duration-normal));
 
     // 触屏 tap 按下点亮装饰条（与子项 deco 的 active 处理一致）
     &:active {
@@ -396,10 +400,11 @@
       border-radius var(--h-nav-duration-fast) ease;
 
     // 复用 PC 同款渐变过渡装饰条（黄→主题色），移动端置于阅读起始侧以贴合卡片
-    @include HorizonMixins.decorator-horizon-transition-bar($position-map: (inline-start: 0.5rem, top: 50%),
+    @include HorizonMixins.horizon-transition-bar($position-map: (inline-start: 0.5rem, top: 50%),
       $width: 0.2rem,
       $height: 60%,
       $border-radius: 4px,
+      $transition-duration: var(--h-nav-duration-normal),
       $transition-easing: var(--h-nav-transition-timing));
 
     // 图标

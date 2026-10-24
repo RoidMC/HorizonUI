@@ -8,7 +8,6 @@
 //
 // 设计 token：variables/components/ui/_nav.scss。宿主可在自己的 token 层
 // 覆盖任意 --h-nav-* 变量（@layer 机制保证宿主未分层样式天然赢过库）。
-@forward "./navmixins";
 @forward "./navmenu-mixins";
 @forward "./nav-shell";
 @forward "./navmenu-shell";

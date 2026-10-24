@@ -1,4 +1,4 @@
-@use "./navmixins" as HorizonMixins;
+@use "../../../../mixins" as HorizonMixins;
 @use "./navmenu-mixins" as *;
 
 // ==================== 5. 移动端导航 ====================
@@ -61,6 +61,17 @@
         // 品牌装饰 mask：仅放在常驻 menubar，不覆盖临时全屏 h5menu
         @include nav-endless-mask;
 
+        // 通用前置插槽（#widget-leading）的定位容器：只负责对齐，内容归宿主。
+        // 它位于 .menubar-actions 内、汉堡按钮之后（bar 末尾），与迁移前宿主
+        // Navmenu 的 .menubar-user 位置一致；间距由 .menubar-actions 的 gap 提供。
+        .h-nav-menubar-leading {
+            display: flex;
+            align-items: center;
+            flex: 0 0 auto;
+            min-width: 0;
+            z-index: 1;
+        }
+
         .menubar-actions {
             display: flex;
             align-items: center;
@@ -112,12 +123,12 @@
             // 与 .horizon-container 同源：走 dvh 兼容 mixin（vh 回退 + dvh 现代浏览器）。
             // 裸 100vh 在移动端等于「大视口」（lvh），会比可见区高一截，
             // 把底部的 WidgetActions 横条推到浏览器工具栏之下 —— 展开态才露出来。
-            @include HorizonMixins.viewport-viewport-property(height, 100);
+            @include HorizonMixins.viewport-property(height, 100);
             opacity: 1;
 
             // 展开态铺六边形底纹，复用 error / loading 的 decorator 语言（::before 叠加 hexagons.svg），
             // 让「展开」这一状态与错误/加载态共享同一视觉语义。
-            @include HorizonMixins.decorator-svg-background-overlay($opacity: 0.1, $z-index: 0, $image-url: var(--h-nav-hexagons-url, none), $size: 20px);
+            @include HorizonMixins.svg-background-overlay($opacity: 0.1, $z-index: 0, $image-url: var(--h-nav-hexagons-url, none), $size: 20px);
         }
 
         .h5menu-content {

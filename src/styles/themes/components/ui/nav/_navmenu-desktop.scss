@@ -1,11 +1,11 @@
-@use "./navmixins" as HorizonMixins;
+@use "../../../../mixins" as HorizonMixins;
 @use "./navmenu-mixins" as *;
 
 // ==================== 6. 桌面端导航 ====================
 .h-nav-desktop {
     width: var(--h-nav-desktop-min-width);
     background: var(--h-nav-desktop-background-color);
-    @include HorizonMixins.viewport-viewport-property(height, 100);
+    @include HorizonMixins.viewport-property(height, 100);
     position: fixed;
     inset-inline-start: 0;
     top: 0;
@@ -113,7 +113,7 @@
 
     &-desktop {
         @include h-nav-section-base;
-        @include HorizonMixins.viewport-viewport-property(height, 100);
+        @include HorizonMixins.viewport-property(height, 100);
         flex-direction: column;
     }
 }
