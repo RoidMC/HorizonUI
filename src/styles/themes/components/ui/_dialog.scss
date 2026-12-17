@@ -8,6 +8,12 @@
   inset: 0;
   z-index: var(--h-z-modal-backdrop);
   animation: h-overlay-fade-in 0.2s ease-out;
+
+  // 内容区模态（UIDialog container）：rect 由组件按容器 getBoundingClientRect()
+  // 内联写入 top/left/width/height；这里清掉 inset:0 避免 right/bottom 约束冲突。
+  &--contained {
+    inset: auto;
+  }
 }
 
 .h-dialog-content {
@@ -28,6 +34,13 @@
   box-shadow: 0 1.25rem 3.75rem var(--h-shadow);
   animation: h-dialog-scale-in 0.2s ease-out;
   outline: none;
+
+  // 内容区模态：top/left 由组件内联为容器中心，仍沿用 translate(-50%, -50%)
+  // 与缩放动画；max-width / max-height / overflow-y 由组件按容器尺寸夹取。
+  &--contained {
+    // 定位与尺寸在组件 style 中按容器实时计算；这里阻止内部滚动链到外层内容区。
+    overscroll-behavior: contain;
+  }
 
   // data-state 加在 content 自身
   &[data-state="closed"] {

@@ -23,7 +23,7 @@ import {
   DialogRoot,
   DialogTitle,
 } from 'reka-ui'
-import { computed, onMounted, ref, useSlots } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, useSlots, watch } from 'vue'
 import HIcon from '../internal/HIcon.vue'
 import UIAutoSize from './AutoSize.vue'
 import { useSkin } from '../../composables/useUnstyled'
@@ -67,6 +67,20 @@ interface Props {
   contentKey?: string | number
   /** 单实例覆盖全局皮肤开关；不传则跟随 createHorizon({ unstyled }) */
   unstyled?: boolean
+  /**
+   * 局部模态容器（HTMLElement 或 CSS 选择器）。
+   *
+   * 不传：保持原行为 —— 遮罩铺满整个视口，弹窗相对视口居中，模态语义
+   * （锁 body 滚动、禁用外部指针事件、aria 隐藏其他内容）。
+   *
+   * 传入后进入「内容区模态」：
+   *   - 遮罩按容器的 getBoundingClientRect() 精确定位，只覆盖该内容区
+   *     （例如 dashboard 的 .h-nav-shell__content），不盖住侧边导航；
+   *   - 弹窗以该内容区的中心为中心定位，并按内容区尺寸夹取最大宽高；
+   *   - 容器缩放、页面滚动时会跟随更新；
+   *   - 使用非模态 reka 行为：不锁 body、不全局禁用外部指针事件，侧边导航仍可点击。
+   */
+  container?: string | HTMLElement | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -82,6 +96,7 @@ const props = withDefaults(defineProps<Props>(), {
   preventAutoFocus: true,
   closeLabel: '',
   contentKey: undefined,
+  container: null,
 })
 
 const emit = defineEmits<{
@@ -101,8 +116,89 @@ const DEFAULT_CLOSE_LABEL = 'Close'
 // 用组件内部的 mounted 标志达到等价语义 —— 首屏（SSR）不渲染 portal，
 // 客户端挂载后再渲染，行为与原包裹组件一致，且不引入任何 Nuxt 依赖。
 const mounted = ref(false)
+
+// ── 内容区模态（container）──────────────────────────────────────────────
+const containerEl = ref<HTMLElement | null>(null)
+const bounds = ref<{ top: number; left: number; width: number; height: number } | null>(null)
+let resizeObserver: ResizeObserver | null = null
+
+function resolveContainer(): HTMLElement | null {
+  if (!props.container || typeof document === 'undefined') return null
+  if (typeof props.container === 'string') {
+    return document.querySelector<HTMLElement>(props.container)
+  }
+  return props.container
+}
+
+function updateBounds() {
+  const el = containerEl.value
+  if (!el) return
+  const r = el.getBoundingClientRect()
+  bounds.value = { top: r.top, left: r.left, width: r.width, height: r.height }
+}
+
+function teardownContainer() {
+  if (resizeObserver) {
+    resizeObserver.disconnect()
+    resizeObserver = null
+  }
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('scroll', updateBounds, true)
+    window.removeEventListener('resize', updateBounds)
+  }
+}
+
+function syncContainer() {
+  const el = mounted.value ? resolveContainer() : null
+  if (el === containerEl.value) {
+    updateBounds()
+    return
+  }
+  teardownContainer()
+  containerEl.value = el
+  if (!el) {
+    bounds.value = null
+    return
+  }
+  updateBounds()
+  if (typeof ResizeObserver !== 'undefined') {
+    resizeObserver = new ResizeObserver(updateBounds)
+    resizeObserver.observe(el)
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('scroll', updateBounds, true)
+    window.addEventListener('resize', updateBounds)
+  }
+}
+
 onMounted(() => {
   mounted.value = true
+  syncContainer()
+})
+
+watch(
+  () => props.container,
+  () => {
+    if (mounted.value) syncContainer()
+  },
+  { flush: 'post' },
+)
+
+onBeforeUnmount(() => {
+  teardownContainer()
+})
+
+/** 是否按内容区模态渲染（容器解析成功且有测量值） */
+const isContained = computed(() => Boolean(containerEl.value && bounds.value))
+
+const overlayStyle = computed(() => {
+  if (!isContained.value || !bounds.value) return undefined
+  return {
+    top: `${bounds.value.top}px`,
+    left: `${bounds.value.left}px`,
+    width: `${bounds.value.width}px`,
+    height: `${bounds.value.height}px`,
+  }
 })
 
 const sizeStyle = computed(() => ({
@@ -111,6 +207,20 @@ const sizeStyle = computed(() => ({
   ...(props.maxWidth ? { maxWidth: props.maxWidth } : {}),
   ...(props.height ? { height: props.height } : {}),
 }))
+
+const contentStyle = computed(() => {
+  const base: Record<string, string> = { ...sizeStyle.value }
+  if (isContained.value && bounds.value) {
+    const b = bounds.value
+    base.top = `${b.top + b.height / 2}px`
+    base.left = `${b.left + b.width / 2}px`
+    const maxWidth = props.maxWidth || 'calc(100vw - 2rem)'
+    base.maxWidth = `min(${maxWidth}, ${Math.max(200, b.width - 32)}px)`
+    base.maxHeight = `${Math.max(160, b.height - 32)}px`
+    base.overflowY = 'auto'
+  }
+  return base
+})
 
 // 不写 `.prevent` 修饰符是为了让它可配置（preventAutoFocus 为 false 时放行）
 const onOpenAutoFocus = (e: Event) => {
@@ -121,13 +231,31 @@ const onOpenAutoFocus = (e: Event) => {
 <template>
   <!-- 根是 DialogRoot（renderless），真正落到 DOM 的可见根是 DialogContent；
        inheritAttrs: false 后把宿主属性透传到内容节点，才是「加到弹窗上」的直觉行为。 -->
-  <DialogRoot v-if="mounted" :open="props.open" @update:open="emit('update:open', $event)">
+  <DialogRoot v-if="mounted" :open="props.open" :modal="!isContained" @update:open="emit('update:open', $event)">
     <DialogPortal>
-      <DialogOverlay :class="skin('h-dialog-overlay')" />
+      <!-- 内容区模态：遮罩按容器矩形 fixed 定位（只盖内容区，不盖侧栏）；
+           此时 DialogRoot 为非模态，不锁 body、不禁用外部指针事件。 -->
+      <div
+        v-if="props.open && isContained"
+        :class="[skin('h-dialog-overlay'), skin('h-dialog-overlay--contained')]"
+        :style="overlayStyle"
+        aria-hidden="true"
+        @click="emit('update:open', false)"
+        @wheel.prevent
+      />
+      <DialogOverlay v-else :class="skin('h-dialog-overlay')" />
       <!-- 尺寸过渡不用内联写：.h-dialog-content 自带
            `transition: min-width/max-width/width/height 0.3s ease`（见 _dialog.scss） -->
-      <DialogContent v-bind="$attrs" :class="[skin('h-dialog-content'), props.contentClass]" :style="sizeStyle"
-        @open-auto-focus="onOpenAutoFocus">
+      <DialogContent
+        v-bind="$attrs"
+        :class="[
+          skin('h-dialog-content'),
+          props.contentClass,
+          isContained ? skin('h-dialog-content--contained') : undefined,
+        ]"
+        :style="contentStyle"
+        @open-auto-focus="onOpenAutoFocus"
+      >
         <DialogTitle v-if="props.title || $slots.title" :class="skin('h-dialog-title')">
           <slot name="title">
             <HIcon v-if="props.icon" :name="props.icon" :class="skin('h-dialog-title-icon')" />

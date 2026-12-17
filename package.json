@@ -1,7 +1,8 @@
 {
   "name": "@roidmc/horizon-ui",
-  "version": "0.0.5-Alpha",
+  "version": "0.0.6-Alpha",
   "description": "RoidMC Horizon UI",
+  "packageManager": "pnpm@12.26.0",
   "license": "MPL-2.0",
   "type": "module",
   "author": {
@@ -45,12 +46,12 @@
     "build:css": "sass --load-path=src/styles --style=expanded src/styles/index.scss dist/horizon-ui.css"
   },
   "peerDependencies": {
-    "reka-ui": "^2.11.0",
+    "reka-ui": "^2.12.0",
     "vue": "^3.5.0"
   },
   "devDependencies": {
-    "reka-ui": "^2.11.0",
-    "sass": "^1.105.0",
+    "reka-ui": "^2.12.0",
+    "sass": "^1.109.0",
     "typescript": "^6.0.3",
     "vue": "^3.5.0",
     "vue-tsc": "^3.3.12"
